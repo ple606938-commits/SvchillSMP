@@ -158,7 +158,24 @@ public final class SvchillSMP extends JavaPlugin implements Listener, CommandExe
             } else p.sendMessage("§cM không còn key.");
             keyMenu(p);}
         } else if(h.menu==Menu.SHOP) { if(slot==11)category(p,false); if(slot==15)category(p,true); }
-        else if(h.menu==Menu.POINTS && slot>=11&&slot<=15) { if(takeBalance(p,"points",250)){ItemStack mace=new ItemStack(Material.MACE);p.getInventory().addItem(mace);p.sendMessage("§aĐã mua chùy. Custom enchant cần tích hợp module riêng.");}else p.sendMessage("§cKhông đủ Points."); }
+        else if(h.menu==Menu.POINTS && (slot==11||slot==13||slot==15)) {
+            int level = slot==11 ? 1 : slot==13 ? 2 : 3;
+            if (!hasRoomForReward(p,"mace_full")) { p.sendMessage("§cTúi đồ không đủ chỗ."); return; }
+            if (takeBalance(p,"points",250)) {
+                ItemStack mace=new ItemStack(Material.MACE);
+                ItemMeta meta=mace.getItemMeta();
+                meta.setDisplayName("§dChùy Phong Bộc "+level);
+                meta.setLore(List.of("§7Phong Bộc "+level,"§7Phá Giáp II","§eGiá: 250 Points"));
+                mace.setItemMeta(meta);
+                mace.addUnsafeEnchantment(Enchantment.WIND_BURST,level);
+                mace.addUnsafeEnchantment(Enchantment.BREACH,2);
+                mace.addUnsafeEnchantment(Enchantment.DENSITY,5);
+                mace.addUnsafeEnchantment(Enchantment.UNBREAKING,3);
+                mace.addUnsafeEnchantment(Enchantment.MENDING,1);
+                p.getInventory().addItem(mace);
+                p.sendMessage("§aĐã mua Chùy Phong Bộc "+level+"!");
+            } else p.sendMessage("§cKhông đủ Points.");
+        }
         else if(h.menu==Menu.MONEY) p.sendMessage("§eGiá shop Money sẽ cấu hình trong config.yml.");
     }
     private final Map<UUID,String> activeKeyType=new HashMap<>();
