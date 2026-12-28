@@ -22,7 +22,7 @@ public final class SvchillSMP extends JavaPlugin implements Listener, CommandExe
     @Override public void onEnable() {
         saveDefaultConfig();
         getServer().getPluginManager().registerEvents(this, this);
-        for (String c : List.of("keyshop","shop","gem","svchill")) getCommand(c).setExecutor(this);
+        for (String c : List.of("keyshop","shop","gem","svchill")) {\n            PluginCommand command = getCommand(c);\n            if (command != null) command.setExecutor(this);\n            else getLogger().severe("Command missing from plugin.yml: " + c);\n        }
         new BukkitRunnable() { public void run() { accrue(); } }.runTaskTimer(this, 1200L, 1200L);
         getLogger().info("SvchillSMP enabled.");
     }
@@ -147,11 +147,24 @@ public final class SvchillSMP extends JavaPlugin implements Listener, CommandExe
         } else if(h.menu==Menu.REWARDS) {
             if(slot==49){keyMenu(p);return;} ItemStack chosen=e.getCurrentItem(); if(chosen!=null){String type=activeKeyType.get(p.getUniqueId()); if(type!=null){List<String> ids=rewardIds(type);int index=slot;if(index>=0&&index<ids.size())confirm(p,type,ids.get(index));}}
         } else if(h.menu==Menu.CONFIRM) {
-            String value=pending.remove(p.getUniqueId()); if(slot==15){keyMenu(p);return;} if(slot==11&&value!=null){String[] parts=value.split(":",2);String type=parts[0];if(keys(p,type)>0){setKey(p,type,keys(p,type)-1);grant(p,parts[1]);saveConfig();p.sendMessage("§aĐã nhận thưởng!");}else p.sendMessage("§cM không còn key.");keyMenu(p);}
+            String value=pending.remove(p.getUniqueId()); if(slot==15){keyMenu(p);return;} if(slot==11&&value!=null){String[] parts=value.split(":",2);String type=parts[0];if(keys(p,type)>0){\n                if (!hasRoomForReward(p, parts[1])) { p.sendMessage("§cTúi đồ không đủ chỗ! Hãy dọn chỗ rồi mở lại key."); keyMenu(p); return; }\n                setKey(p,type,keys(p,type)-1); grant(p,parts[1]); saveConfig(); p.sendMessage("§aĐã nhận thưởng!");\n            } else p.sendMessage("§cM không còn key.");\n            keyMenu(p);}
         } else if(h.menu==Menu.SHOP) { if(slot==11)category(p,false); if(slot==15)category(p,true); }
         else if(h.menu==Menu.POINTS && slot>=11&&slot<=15) { if(takeBalance(p,"points",250)){ItemStack mace=new ItemStack(Material.MACE);p.getInventory().addItem(mace);p.sendMessage("§aĐã mua chùy. Custom enchant cần tích hợp module riêng.");}else p.sendMessage("§cKhông đủ Points."); }
         else if(h.menu==Menu.MONEY) p.sendMessage("§eGiá shop Money sẽ cấu hình trong config.yml.");
     }
     private final Map<UUID,String> activeKeyType=new HashMap<>();
+
+    // Check capacity before consuming a key, so rewards are never lost.
+    private boolean hasRoomForReward(Player p, String reward) {
+        int needed = switch (reward) {
+            case "armor", "armor_full" -> 4;
+            case "money200k", "money2m", "points1k" -> 0;
+            default -> 1;
+        };
+        if (needed == 0) return true;
+        return p.getInventory().getStorageContents().length
+                - (int) Arrays.stream(p.getInventory().getStorageContents()).filter(Objects::nonNull).count() >= needed;
+    }
+
     private void setKey(Player p,String type,int n){getConfig().set("players."+p.getUniqueId()+".keys."+type,n);}
 }
