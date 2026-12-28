@@ -95,8 +95,9 @@ public final class SvchillSMP extends JavaPlugin implements Listener, CommandExe
             case "trident_loyal" -> { ItemStack x=new ItemStack(Material.TRIDENT); x.addUnsafeEnchantment(Enchantment.LOYALTY,3); x.addUnsafeEnchantment(Enchantment.IMPALING,2); x.addUnsafeEnchantment(Enchantment.UNBREAKING,3); p.getInventory().addItem(x); }
             case "trident_riptide" -> { ItemStack x=new ItemStack(Material.TRIDENT); x.addUnsafeEnchantment(Enchantment.RIPTIDE,3); x.addUnsafeEnchantment(Enchantment.IMPALING,2); x.addUnsafeEnchantment(Enchantment.UNBREAKING,3); p.getInventory().addItem(x); }
             case "sword" -> { ItemStack x=new ItemStack(Material.DIAMOND_SWORD); x.addUnsafeEnchantment(Enchantment.SHARPNESS,2); x.addUnsafeEnchantment(Enchantment.UNBREAKING,3); p.getInventory().addItem(x); }
-            case "armor","armor_full" -> { for(Material m:List.of(Material.NETHERITE_HELMET,Material.NETHERITE_CHESTPLATE,Material.NETHERITE_LEGGINGS,Material.NETHERITE_BOOTS)) p.getInventory().addItem(new ItemStack(m)); }
-            case "sword_full" -> { ItemStack x=new ItemStack(Material.NETHERITE_SWORD); x.addUnsafeEnchantment(Enchantment.SHARPNESS,5); x.addUnsafeEnchantment(Enchantment.LOOTING,3); x.addUnsafeEnchantment(Enchantment.FIRE_ASPECT,2); x.addUnsafeEnchantment(Enchantment.UNBREAKING,3); x.addUnsafeEnchantment(Enchantment.MENDING,1); p.getInventory().addItem(x); }
+            case "armor" -> { for(Material m:List.of(Material.NETHERITE_HELMET,Material.NETHERITE_CHESTPLATE,Material.NETHERITE_LEGGINGS,Material.NETHERITE_BOOTS)) p.getInventory().addItem(new ItemStack(m)); }
+            case "armor_full" -> giveFullArmor(p);
+            case "sword_full" -> { ItemStack x=new ItemStack(Material.NETHERITE_SWORD); x.addUnsafeEnchantment(Enchantment.SHARPNESS,5); x.addUnsafeEnchantment(Enchantment.LOOTING,3); x.addUnsafeEnchantment(Enchantment.FIRE_ASPECT,2); x.addUnsafeEnchantment(Enchantment.KNOCKBACK,2); x.addUnsafeEnchantment(Enchantment.SWEEPING_EDGE,3); x.addUnsafeEnchantment(Enchantment.UNBREAKING,3); x.addUnsafeEnchantment(Enchantment.MENDING,1); p.getInventory().addItem(x); }
             case "axe_full","treeaxe","sellaxe" -> { ItemStack x=new ItemStack(Material.NETHERITE_AXE); x.addUnsafeEnchantment(Enchantment.EFFICIENCY,5); x.addUnsafeEnchantment(Enchantment.UNBREAKING,3); x.addUnsafeEnchantment(Enchantment.MENDING,1); p.getInventory().addItem(x); }
             case "pick3","pick_full" -> { ItemStack x=new ItemStack(Material.NETHERITE_PICKAXE); x.addUnsafeEnchantment(Enchantment.EFFICIENCY,5); x.addUnsafeEnchantment(Enchantment.FORTUNE,3); x.addUnsafeEnchantment(Enchantment.UNBREAKING,3); x.addUnsafeEnchantment(Enchantment.MENDING,1); p.getInventory().addItem(x); }
             case "shovel3","shovel_full" -> { ItemStack x=new ItemStack(Material.NETHERITE_SHOVEL); x.addUnsafeEnchantment(Enchantment.EFFICIENCY,5); x.addUnsafeEnchantment(Enchantment.UNBREAKING,3); x.addUnsafeEnchantment(Enchantment.MENDING,1); p.getInventory().addItem(x); }
@@ -153,6 +154,35 @@ public final class SvchillSMP extends JavaPlugin implements Listener, CommandExe
         else if(h.menu==Menu.MONEY) p.sendMessage("§eGiá shop Money sẽ cấu hình trong config.yml.");
     }
     private final Map<UUID,String> activeKeyType=new HashMap<>();
+
+
+    private void giveFullArmor(Player p) {
+        ItemStack helmet = new ItemStack(Material.NETHERITE_HELMET);
+        helmet.addUnsafeEnchantment(Enchantment.PROTECTION,4);
+        helmet.addUnsafeEnchantment(Enchantment.RESPIRATION,3);
+        helmet.addUnsafeEnchantment(Enchantment.AQUA_AFFINITY,1);
+        helmet.addUnsafeEnchantment(Enchantment.UNBREAKING,3);
+        helmet.addUnsafeEnchantment(Enchantment.MENDING,1);
+        ItemStack chest = new ItemStack(Material.NETHERITE_CHESTPLATE);
+        chest.addUnsafeEnchantment(Enchantment.PROTECTION,4);
+        chest.addUnsafeEnchantment(Enchantment.THORNS,3);
+        chest.addUnsafeEnchantment(Enchantment.UNBREAKING,3);
+        chest.addUnsafeEnchantment(Enchantment.MENDING,1);
+        ItemStack legs = new ItemStack(Material.NETHERITE_LEGGINGS);
+        legs.addUnsafeEnchantment(Enchantment.PROTECTION,4);
+        legs.addUnsafeEnchantment(Enchantment.SWIFT_SNEAK,3);
+        legs.addUnsafeEnchantment(Enchantment.THORNS,3);
+        legs.addUnsafeEnchantment(Enchantment.UNBREAKING,3);
+        legs.addUnsafeEnchantment(Enchantment.MENDING,1);
+        ItemStack boots = new ItemStack(Material.NETHERITE_BOOTS);
+        boots.addUnsafeEnchantment(Enchantment.PROTECTION,4);
+        boots.addUnsafeEnchantment(Enchantment.FEATHER_FALLING,4);
+        boots.addUnsafeEnchantment(Enchantment.DEPTH_STRIDER,3);
+        boots.addUnsafeEnchantment(Enchantment.SOUL_SPEED,3);
+        boots.addUnsafeEnchantment(Enchantment.UNBREAKING,3);
+        boots.addUnsafeEnchantment(Enchantment.MENDING,1);
+        p.getInventory().addItem(helmet,chest,legs,boots);
+    }
 
     // Check capacity before consuming a key, so rewards are never lost.
     private boolean hasRoomForReward(Player p, String reward) {
