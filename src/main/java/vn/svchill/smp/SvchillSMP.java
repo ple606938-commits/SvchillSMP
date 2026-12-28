@@ -1,0 +1,171 @@
+package vn.svchill.smp;
+
+import org.bukkit.*;
+import org.bukkit.command.*;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Player;
+import org.bukkit.event.*;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.inventory.*;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitRunnable;
+import java.util.*;
+
+public final class SvchillSMP extends JavaPlugin implements Listener, CommandExecutor {
+    private final Map<UUID, Long> lastMinute = new HashMap<>();
+    private NamespacedKey keyType;
+    private enum Menu { KEYSHOP, REWARDS, CONFIRM, SHOP, MONEY, POINTS }
+    private final Map<UUID, String> pending = new HashMap<>();
+
+    @Override public void onEnable() {
+        saveDefaultConfig();
+        keyType = new NamespacedKey(this, "key_type");
+        getServer().getPluginManager().registerEvents(this, this);
+        for (String c : List.of("keyshop","shop","gem","svchill")) getCommand(c).setExecutor(this);
+        new BukkitRunnable() { public void run() { accrue(); } }.runTaskTimer(this, 1200L, 1200L);
+        getLogger().info("SvchillSMP enabled.");
+    }
+
+    private void accrue() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            long mins = getConfig().getLong("players."+p.getUniqueId()+".minute-progress", 0L) + 1L;
+            addBalance(p, "gem", 1);
+            if (mins >= 30) { giveKey(p, "free", 1); mins -= 30; p.sendMessage("§a+1 Free Key! (30 phút online)"); }
+            getConfig().set("players."+p.getUniqueId()+".minute-progress", mins);
+        }
+        saveConfig();
+    }
+    private int balance(Player p, String type) { return getConfig().getInt("players."+p.getUniqueId()+"."+type, 0); }
+    private void addBalance(Player p, String type, int amount) { getConfig().set("players."+p.getUniqueId()+"."+type, balance(p,type)+amount); }
+    private boolean takeBalance(Player p, String type, int amount) { if (balance(p,type)<amount) return false; getConfig().set("players."+p.getUniqueId()+"."+type,balance(p,type)-amount); saveConfig(); return true; }
+    private int keys(Player p, String type) { return getConfig().getInt("players."+p.getUniqueId()+".keys."+type,0); }
+    private void giveKey(Player p,String type,int amount) { getConfig().set("players."+p.getUniqueId()+".keys."+type,keys(p,type)+amount); saveConfig(); }
+    private void giveNamedKey(Player p,String type) {
+        Material mat = type.equals("free") ? Material.TRIPWIRE_HOOK : type.equals("3x3") ? Material.HEART_OF_THE_SEA : type.equals("legend") ? Material.NETHER_STAR : Material.DIAMOND;
+        ItemStack it = new ItemStack(mat); ItemMeta m=it.getItemMeta();
+        String label = type.equals("free")?"Free Key":type.equals("3x3")?"Key 3x3":type.equals("legend")?"Key Huyền Thoại":"Key Premium";
+        m.setDisplayName("§e"+label); m.getPersistentDataContainer().set(keyType,PersistentDataType.STRING,type); it.setItemMeta(m); p.getInventory().addItem(it);
+    }
+    private void syncKeys(Player p) {
+        for (String t: List.of("free","3x3","legend","premium")) {
+            int n=keys(p,t); if(n>0){ giveNamedKey(p,t); getConfig().set("players."+p.getUniqueId()+".keys."+t,0); }
+        } saveConfig();
+    }
+    private ItemStack item(Material mat,String name,String... lore) {
+        ItemStack i=new ItemStack(mat); ItemMeta m=i.getItemMeta(); m.setDisplayName(name); m.setLore(Arrays.asList(lore)); i.setItemMeta(m); return i;
+    }
+    private void open(Player p, Menu menu, String title, int size) { p.openInventory(Bukkit.createInventory(new Holder(menu),size,title)); }
+    private static class Holder implements InventoryHolder { final Menu menu; Holder(Menu m){menu=m;} public Inventory getInventory(){return null;} }
+    private void keyMenu(Player p) {
+        syncKeys(p); Inventory inv=Bukkit.createInventory(new Holder(Menu.KEYSHOP),27,"§8Svchill §7| §eKey Shop");
+        inv.setItem(10,item(Material.TRIPWIRE_HOOK,"§aFree Key","§7Giá: §e100 GEM","§7Đang có: §f"+keys(p,"free")));
+        inv.setItem(12,item(Material.HEART_OF_THE_SEA,"§bKey 3x3","§7Giá: §e1500 GEM","§7Đang có: §f"+keys(p,"3x3")));
+        inv.setItem(14,item(Material.NETHER_STAR,"§6Key Huyền Thoại","§7Giá: §e1300 GEM","§7Đang có: §f"+keys(p,"legend")));
+        inv.setItem(16,item(Material.DIAMOND,"§dKey Premium","§7Giá: §e1500 GEM","§7Đang có: §f"+keys(p,"premium")));
+        inv.setItem(22,item(Material.EMERALD,"§eGEM: "+balance(p,"gem")));
+        p.openInventory(inv);
+    }
+    private void rewardMenu(Player p,String type) {
+        Inventory inv=Bukkit.createInventory(new Holder(Menu.REWARDS),54,"§8Chọn phần thưởng");
+        List<String> rewards=rewardIds(type);
+        for(int n=0;n<rewards.size();n++){ String id=rewards.get(n); inv.setItem(n,rewardIcon(id)); }
+        inv.setItem(49,item(Material.BARRIER,"§cThoát")); p.openInventory(inv);
+    }
+    private List<String> rewardIds(String type) {
+        if(type.equals("free")) return List.of("armor","sword","trident_loyal","trident_riptide","money200k");
+        if(type.equals("3x3")) return List.of("pick3","shovel3","treeaxe","sellaxe","sellchest","specialsword");
+        return List.of("armor_full","sword_full","axe_full","pick_full","shovel_full","mace_full","money2m","points1k");
+    }
+    private ItemStack rewardIcon(String id) {
+        return switch(id) {
+            case "armor","armor_full" -> item(Material.NETHERITE_CHESTPLATE,"§bBộ giáp Netherite");
+            case "sword","sword_full","specialsword" -> item(Material.NETHERITE_SWORD,"§bKiếm Netherite");
+            case "trident_loyal","trident_riptide" -> item(Material.TRIDENT,"§bĐinh ba");
+            case "money200k","money2m" -> item(Material.GOLD_INGOT,"§6Tiền");
+            case "points1k" -> item(Material.AMETHYST_SHARD,"§d1000 Points");
+            case "pick3","pick_full" -> item(Material.NETHERITE_PICKAXE,"§bCuốc chim");
+            case "shovel3","shovel_full" -> item(Material.NETHERITE_SHOVEL,"§bXẻng");
+            case "treeaxe","sellaxe","axe_full" -> item(Material.NETHERITE_AXE,"§bRìu");
+            case "sellchest" -> item(Material.CHEST,"§eRương bán đồ");
+            default -> item(Material.MACE,"§bChùy");
+        };
+    }
+    private void confirm(Player p,String type,String reward) {
+        pending.put(p.getUniqueId(),type+":"+reward);
+        Inventory inv=Bukkit.createInventory(new Holder(Menu.CONFIRM),27,"§8Xác nhận phần thưởng");
+        inv.setItem(11,item(Material.LIME_WOOL,"§aĐồng ý","§7Dùng 1 key để nhận"));
+        inv.setItem(15,item(Material.RED_WOOL,"§cThoát","§7Không trừ key"));
+        p.openInventory(inv);
+    }
+    private void grant(Player p,String reward) {
+        switch(reward) {
+            case "money200k" -> { addBalance(p,"money",200000); p.sendMessage("§a+200.000 Money"); }
+            case "money2m" -> { addBalance(p,"money",2000000); p.sendMessage("§a+2.000.000 Money"); }
+            case "points1k" -> { addBalance(p,"points",1000); p.sendMessage("§d+1.000 Points"); }
+            case "trident_loyal" -> { ItemStack x=new ItemStack(Material.TRIDENT); x.addUnsafeEnchantment(Enchantment.LOYALTY,3); x.addUnsafeEnchantment(Enchantment.IMPALING,2); x.addUnsafeEnchantment(Enchantment.UNBREAKING,3); p.getInventory().addItem(x); }
+            case "trident_riptide" -> { ItemStack x=new ItemStack(Material.TRIDENT); x.addUnsafeEnchantment(Enchantment.RIPTIDE,3); x.addUnsafeEnchantment(Enchantment.IMPALING,2); x.addUnsafeEnchantment(Enchantment.UNBREAKING,3); p.getInventory().addItem(x); }
+            case "sword" -> { ItemStack x=new ItemStack(Material.DIAMOND_SWORD); x.addUnsafeEnchantment(Enchantment.SHARPNESS,2); x.addUnsafeEnchantment(Enchantment.UNBREAKING,3); p.getInventory().addItem(x); }
+            case "armor","armor_full" -> { for(Material m:List.of(Material.NETHERITE_HELMET,Material.NETHERITE_CHESTPLATE,Material.NETHERITE_LEGGINGS,Material.NETHERITE_BOOTS)) p.getInventory().addItem(new ItemStack(m)); }
+            case "sword_full" -> { ItemStack x=new ItemStack(Material.NETHERITE_SWORD); x.addUnsafeEnchantment(Enchantment.SHARPNESS,5); x.addUnsafeEnchantment(Enchantment.LOOTING,3); x.addUnsafeEnchantment(Enchantment.FIRE_ASPECT,2); x.addUnsafeEnchantment(Enchantment.UNBREAKING,3); x.addUnsafeEnchantment(Enchantment.MENDING,1); p.getInventory().addItem(x); }
+            case "axe_full","treeaxe","sellaxe" -> { ItemStack x=new ItemStack(Material.NETHERITE_AXE); x.addUnsafeEnchantment(Enchantment.EFFICIENCY,5); x.addUnsafeEnchantment(Enchantment.UNBREAKING,3); x.addUnsafeEnchantment(Enchantment.MENDING,1); p.getInventory().addItem(x); }
+            case "pick3","pick_full" -> { ItemStack x=new ItemStack(Material.NETHERITE_PICKAXE); x.addUnsafeEnchantment(Enchantment.EFFICIENCY,5); x.addUnsafeEnchantment(Enchantment.FORTUNE,3); x.addUnsafeEnchantment(Enchantment.UNBREAKING,3); x.addUnsafeEnchantment(Enchantment.MENDING,1); p.getInventory().addItem(x); }
+            case "shovel3","shovel_full" -> { ItemStack x=new ItemStack(Material.NETHERITE_SHOVEL); x.addUnsafeEnchantment(Enchantment.EFFICIENCY,5); x.addUnsafeEnchantment(Enchantment.UNBREAKING,3); x.addUnsafeEnchantment(Enchantment.MENDING,1); p.getInventory().addItem(x); }
+            default -> p.getInventory().addItem(new ItemStack(Material.MACE));
+        }
+    }
+    private void shopMenu(Player p) {
+        Inventory inv=Bukkit.createInventory(new Holder(Menu.SHOP),27,"§8Svchill §7| §eShop");
+        inv.setItem(11,item(Material.GOLD_INGOT,"§6Money Shop","§7Số dư: "+balance(p,"money")));
+        inv.setItem(15,item(Material.AMETHYST_SHARD,"§dPoints Shop","§7Số dư: "+balance(p,"points")));
+        p.openInventory(inv);
+    }
+    private void category(Player p, boolean points) {
+        Inventory inv=Bukkit.createInventory(new Holder(points?Menu.POINTS:Menu.MONEY),54,points?"§8Points Shop":"§8Money Shop");
+        if(points) {
+            inv.setItem(11,item(Material.MACE,"§dChùy Phong Bộc I","§7250 Points"));
+            inv.setItem(13,item(Material.MACE,"§dChùy Phong Bộc II","§7250 Points"));
+            inv.setItem(15,item(Material.MACE,"§dChùy Phong Bộc III","§7250 Points"));
+        } else {
+            inv.setItem(10,item(Material.TOTEM_OF_UNDYING,"§eTotem","§7Giá cấu hình: money.totem"));
+            inv.setItem(12,item(Material.NETHERITE_CHESTPLATE,"§bGiáp Netherite","§7Giá cấu hình: money.armor"));
+            inv.setItem(14,item(Material.NETHERITE_SWORD,"§bKiếm Netherite","§7Giá cấu hình: money.sword"));
+            inv.setItem(16,item(Material.MACE,"§bChùy","§7Giá cấu hình: money.mace"));
+        }
+        p.openInventory(inv);
+    }
+    @Override public boolean onCommand(CommandSender s,Command c,String label,String[] a) {
+        if(c.getName().equalsIgnoreCase("svchill")) { if(s.hasPermission("svchill.admin")){reloadConfig();s.sendMessage("§aĐã reload.");} return true; }
+        if(!(s instanceof Player p)) return true;
+        switch(c.getName().toLowerCase()) {
+            case "keyshop" -> keyMenu(p);
+            case "shop" -> shopMenu(p);
+            case "gem" -> p.sendMessage("§eGEM: §f"+balance(p,"gem"));
+        } return true;
+    }
+    @EventHandler public void click(InventoryClickEvent e) {
+        if(!(e.getWhoClicked() instanceof Player p) || !(e.getInventory().getHolder() instanceof Holder h)) return;
+        e.setCancelled(true); ItemStack clicked=e.getCurrentItem(); if(clicked==null||!clicked.hasItemMeta()) return;
+        int slot=e.getRawSlot();
+        if(h.menu==Menu.KEYSHOP) {
+            String type=switch(slot){case 10->"free";case 12->"3x3";case 14->"legend";case 16->"premium";default->null;};
+            if(type!=null){int price=type.equals("free")?100:type.equals("3x3")||type.equals("premium")?1500:1300;if(takeBalance(p,"gem",price)){giveKey(p,type,1);p.sendMessage("§aĐã mua key!");keyMenu(p);}else p.sendMessage("§cKhông đủ GEM.");}
+        } else if(h.menu==Menu.REWARDS) {
+            if(slot==49){keyMenu(p);return;} ItemStack chosen=e.getCurrentItem(); if(chosen!=null){String type=activeKeyType.get(p.getUniqueId()); if(type!=null){List<String> ids=rewardIds(type);int index=slot;if(index>=0&&index<ids.size())confirm(p,type,ids.get(index));}}
+        } else if(h.menu==Menu.CONFIRM) {
+            String value=pending.remove(p.getUniqueId()); if(slot==15){keyMenu(p);return;} if(slot==11&&value!=null){String[] parts=value.split(":",2);String type=parts[0];if(keys(p,type)>0){setKey(p,type,keys(p,type)-1);grant(p,parts[1]);saveConfig();p.sendMessage("§aĐã nhận thưởng!");}else p.sendMessage("§cM không còn key.");keyMenu(p);}
+        } else if(h.menu==Menu.SHOP) { if(slot==11)category(p,false); if(slot==15)category(p,true); }
+        else if(h.menu==Menu.POINTS && slot>=11&&slot<=15) { if(takeBalance(p,"points",250)){ItemStack mace=new ItemStack(Material.MACE);p.getInventory().addItem(mace);p.sendMessage("§aĐã mua chùy. Custom enchant cần tích hợp module riêng.");}else p.sendMessage("§cKhông đủ Points."); }
+        else if(h.menu==Menu.MONEY) p.sendMessage("§eGiá shop Money sẽ cấu hình trong config.yml.");
+    }
+    private final Map<UUID,String> activeKeyType=new HashMap<>();
+    private void setKey(Player p,String type,int n){getConfig().set("players."+p.getUniqueId()+".keys."+type,n);}
+    @EventHandler public void interact(org.bukkit.event.player.PlayerInteractEvent e) {
+        ItemStack it=e.getItem(); if(it==null||!it.hasItemMeta())return;
+        String type=it.getItemMeta().getPersistentDataContainer().get(keyType,PersistentDataType.STRING);
+        if(type==null)return; e.setCancelled(true); Player p=e.getPlayer();
+        int amount=it.getAmount(); if(amount>1)it.setAmount(amount-1);else p.getInventory().setItemInMainHand(null);
+        activeKeyType.put(p.getUniqueId(),type); rewardMenu(p,type);
+    }
+}
