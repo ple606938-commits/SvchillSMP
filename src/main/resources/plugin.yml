@@ -1,0 +1,22 @@
+name: SvchillSMP
+version: 0.1.0
+main: vn.svchill.smp.SvchillSMP
+api-version: '1.21'
+author: Svchill
+commands:
+  keyshop:
+    description: Mo cua hang Key
+    usage: /keyshop
+  shop:
+    description: Mo cua hang vat pham
+    usage: /shop
+  gem:
+    description: Xem so du GEM
+    usage: /gem
+  svchill:
+    description: Quan tri SvchillSMP
+    usage: /svchill reload
+    permission: svchill.admin
+permissions:
+  svchill.admin:
+    default: op
