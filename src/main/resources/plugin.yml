@@ -20,3 +20,6 @@ commands:
 permissions:
   svchill.admin:
     default: op
+  vkht:
+    description: Xem danh sach va cong thuc Vu Khi Huyen Thoai
+    usage: /vkht
