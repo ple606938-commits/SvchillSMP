@@ -16,13 +16,13 @@ import java.util.*;
 public final class SvchillSMP extends JavaPlugin implements Listener, CommandExecutor {
     private final Map<UUID, Long> lastMinute = new HashMap<>();
     private NamespacedKey keyType;
-    private enum Menu { KEYSHOP, REWARDS, CONFIRM, SHOP, MONEY, POINTS }
+    private enum Menu { KEYSHOP, REWARDS, CONFIRM, SHOP, MONEY, POINTS, VKHT, VKHT_RECIPE }
     private final Map<UUID, String> pending = new HashMap<>();
 
     @Override public void onEnable() {
         saveDefaultConfig();
         getServer().getPluginManager().registerEvents(this, this);
-        for (String c : List.of("keyshop","shop","gem","svchill")) {
+        for (String c : List.of("keyshop","shop","gem","svchill","vkht")) {
             PluginCommand command = getCommand(c);
             if (command != null) command.setExecutor(this);
             else getLogger().severe("Command missing from plugin.yml: " + c);
@@ -108,6 +108,36 @@ public final class SvchillSMP extends JavaPlugin implements Listener, CommandExe
             default -> p.getInventory().addItem(new ItemStack(Material.MACE));
         }
     }
+
+    private void vkhtMenu(Player p) {
+        Inventory inv=Bukkit.createInventory(new Holder(Menu.VKHT),27,"§8Vũ Khí Huyền Thoại");
+        inv.setItem(10,item(Material.CROSSBOW,"§cSúng Thần Khuyển","§7Bấm để xem công thức"));
+        inv.setItem(11,item(Material.NETHERITE_SWORD,"§cĐại Kiếm Cuồng Nộ","§7Bấm để xem công thức"));
+        inv.setItem(12,item(Material.STICK,"§5Gậy Triệu Hồi Warden","§7Bấm để xem công thức"));
+        inv.setItem(13,item(Material.TRIDENT,"§bThương Thiên Lôi","§7Bấm để xem công thức"));
+        inv.setItem(14,item(Material.IRON_CHESTPLATE,"§fGiáp Thần Vệ","§7Nguyên liệu chưa chốt"));
+        inv.setItem(15,item(Material.ELYTRA,"§5Cánh Thiên Ma","§7Nguyên liệu chưa chốt"));
+        inv.setItem(16,item(Material.NETHERITE_CHESTPLATE,"§4Giáp Hắc Long Cổ Đại","§7Nguyên liệu chưa chốt"));
+        inv.setItem(22,item(Material.BARRIER,"§cĐóng"));
+        p.openInventory(inv);
+    }
+
+    private void vkhtRecipe(Player p, String id) {
+        Inventory inv=Bukkit.createInventory(new Holder(Menu.VKHT_RECIPE),27,"§8Công thức VKHT");
+        switch(id) {
+            case "doggun" -> inv.setItem(4,item(Material.CROSSBOW,"§cSúng Thần Khuyển","§7Nguyên liệu:","§f2 Block Netherite","§f1 Nỏ","§f2 Nether Star","§f4 Kim cương","§f2 Block Emerald"));
+            case "rage" -> inv.setItem(4,item(Material.NETHERITE_SWORD,"§cĐại Kiếm Cuồng Nộ","§7Nguyên liệu:","§f2 Block Netherite","§f1 Kiếm Netherite","§f2 Block Magma","§f2 Vàng thỏi","§f2 Kim cương","§f1 Ancient Debris"));
+            case "warden" -> inv.setItem(4,item(Material.STICK,"§5Gậy Triệu Hồi Warden","§7Nguyên liệu:","§f2 Block Netherite","§f1 vật phẩm Warden đánh rơi","§f1 Gậy","§f2 Sculk Shrieker","§8Tên vật phẩm rơi cần xác nhận"));
+            case "thunder" -> inv.setItem(4,item(Material.TRIDENT,"§bThương Thiên Lôi","§7Nguyên liệu:","§f2 Block Netherite","§f1 Đinh ba","§f1 Nether Star","§f4 Block Copper","§f2 Cột thu sét"));
+            case "guardian", "wings", "dragon" -> {
+                String name=id.equals("guardian")?"§fGiáp Thần Vệ":id.equals("wings")?"§5Cánh Thiên Ma":"§4Giáp Hắc Long Cổ Đại";
+                inv.setItem(4,item(Material.BOOK,name,"§eNguyên liệu chưa chốt","§7Công thức sẽ hiển thị khi được thống nhất."));
+            }
+        }
+        inv.setItem(22,item(Material.ARROW,"§eQuay lại"));
+        p.openInventory(inv);
+    }
+
     private void shopMenu(Player p) {
         Inventory inv=Bukkit.createInventory(new Holder(Menu.SHOP),27,"§8Svchill §7| §eShop");
         inv.setItem(11,item(Material.GOLD_INGOT,"§6Money Shop","§7Số dư: "+balance(p,"money")));
@@ -135,13 +165,19 @@ public final class SvchillSMP extends JavaPlugin implements Listener, CommandExe
             case "keyshop" -> keyMenu(p);
             case "shop" -> shopMenu(p);
             case "gem" -> p.sendMessage("§eGEM: §f"+balance(p,"gem"));
+            case "vkht" -> vkhtMenu(p);
         } return true;
     }
     @EventHandler public void click(InventoryClickEvent e) {
         if(!(e.getWhoClicked() instanceof Player p) || !(e.getInventory().getHolder() instanceof Holder h)) return;
         e.setCancelled(true); ItemStack clicked=e.getCurrentItem(); if(clicked==null||!clicked.hasItemMeta()) return;
         int slot=e.getRawSlot();
-        if(h.menu==Menu.KEYSHOP) {
+        if(h.menu==Menu.VKHT) {
+            String id=switch(slot){case 10->"doggun";case 11->"rage";case 12->"warden";case 13->"thunder";case 14->"guardian";case 15->"wings";case 16->"dragon";default->null;};
+            if(id!=null) vkhtRecipe(p,id); else if(slot==22) p.closeInventory();
+        } else if(h.menu==Menu.VKHT_RECIPE) {
+            if(slot==22) vkhtMenu(p);
+        } else if(h.menu==Menu.KEYSHOP) {
             String type=switch(slot){case 10->"free";case 12->"3x3";case 14->"legend";case 16->"premium";default->null;};
             if(type!=null){
                 if(keys(p,type)>0){activeKeyType.put(p.getUniqueId(),type);rewardMenu(p,type);}
