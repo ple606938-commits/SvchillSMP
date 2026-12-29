@@ -159,7 +159,7 @@ public final class SvchillSMP extends JavaPlugin implements Listener, CommandExe
         projectile.setShooter(player);
         shots.put(projectile.getUniqueId(), owner);
         shotStarts.put(projectile.getUniqueId(), System.currentTimeMillis());
-        player.getWorld().playSound(player.getLocation(), Sound.ENTITY_CROSSBOW_SHOOT, 1f, 0.8f);
+        player.getWorld().playSound(player.getLocation(), Sound.ITEM_CROSSBOW_SHOOT, 1f, 0.8f);
         new BukkitRunnable() {
             @Override public void run() {
                 if (!projectile.isValid() || projectile.isDead()) { cancel(); return; }
